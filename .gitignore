@@ -1,0 +1,19 @@
+# 1. 忽略虚拟环境
+venv/
+*.venv/
+.venv/
+
+# 2. 【绝对关键】忽略环境变量文件
+#    它包含了你的数据库密码和 JWT 密钥！
+.env
+
+# 3. 忽略 Python 缓存
+__pycache__/
+*.pyc
+
+# 4. 忽略 IDE 配置文件
+.idea/
+.vscode/
+
+# 5. 忽略 Flask-Migrate 的 SQLite 数据库 (如果有)
+*.db
