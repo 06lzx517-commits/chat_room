@@ -2,45 +2,76 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Flask 实时聊天室</title>
+    <title>Flask 实时聊天室 </title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 
     <style>
-        /* --- 基础和全局 --- */
+        /* --- 1. 全局变量和基础 --- */
+        :root {
+            /* 色板 */
+            --primary-color: #5E5DF0;  /* 现代蓝紫色 */
+            --primary-hover: #4B4AC0;  /* 主色悬停 */
+            --text-dark: #222;
+            --text-light: #555;
+            --text-on-primary: #ffffff;
+            --text-timestamp: #888;
+
+            /* 背景 */
+            --bg-global: #f0f2f5;     /* 全局背景 (浅灰) */
+            --bg-app: #ffffff;         /* App 容器背景 (白) */
+            --bg-sidebar: #f8f9fa;     /* 侧边栏背景 (亮灰) */
+            --bg-chat: #f0f2f5;         /* 聊天区域背景 (同全局) */
+            --bg-input: #ffffff;       /* 输入区域背景 (白) */
+
+            /* 聊天气泡 */
+            --bubble-other: #ffffff;
+            --bubble-mine: #d9fdd3;      /* 稍亮的绿色 */
+            --bubble-mine-text: #111;
+            --bubble-other-username: var(--primary-color);
+
+            /* 边框和阴影 */
+            --border-light: #e9ecef;
+            --border-focus: var(--primary-color);
+            --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.05);
+
+            /* 圆角 */
+            --radius-s: 6px;
+            --radius-m: 8px;
+            --radius-l: 12px;
+            --radius-pill: 20px;
+        }
+
         * {
-            box-sizing: border-box; /* 更好的盒模型 */
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
         }
 
         body {
-            font-family: 'Inter', Arial, sans-serif; /* 1. 使用新字体 */
-            background-color: #f0f2f5; /* 2. 柔和的全局背景色 */
-            margin: 0;
-
-            /* 使用 Grid 布局让 App 居中 */
+            font-family: 'Inter', Arial, sans-serif;
+            background-color: var(--bg-global);
             display: grid;
             place-items: center;
             min-height: 100vh;
         }
 
-        /* --- App 容器 --- */
+        /* --- 2. App 容器 --- */
         #app {
             width: 90%;
-            max-width: 1000px; /* 限制最大宽度 */
-            height: 90vh;      /* 占屏幕高度的 90% */
-
-            background-color: #ffffff;
-            border-radius: 8px; /* 圆角 */
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); /* 柔和的阴影 */
-
-            display: flex; /* 使用 Flex 来切换登录/聊天视图 */
+            max-width: 1000px;
+            height: 90vh;
+            background-color: var(--bg-app);
+            border-radius: var(--radius-l); /* 统一圆角 */
+            box-shadow: var(--shadow-soft);
+            display: flex;
             flex-direction: column;
-            overflow: hidden; /* 关键：防止子元素溢出圆角 */
+            overflow: hidden; /* 关键：保持子元素在圆角内 */
         }
 
-        /* --- 登录视图 --- */
+        /* --- 3. 登录/注册视图 --- */
         #login-view {
             display: flex;
             flex-direction: column;
@@ -49,58 +80,95 @@
             height: 100%;
             padding: 20px;
         }
-        #login-view h3 { color: #333; }
+        #login-view h3 {
+            color: var(--text-dark);
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
         #login-view input {
             padding: 12px;
             margin-bottom: 10px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-m);
             width: 300px;
             font-size: 1em;
+            transition: border-color 0.2s;
+        }
+        #login-view input:focus {
+            border-color: var(--border-focus);
+            outline: none;
         }
         #login-view button {
             padding: 12px;
             width: 300px;
-            background-color: #007bff;
-            color: white;
+            background-color: var(--primary-color);
+            color: var(--text-on-primary);
             border: none;
-            border-radius: 6px;
+            border-radius: var(--radius-m);
             cursor: pointer;
             font-weight: 500;
             font-size: 1em;
             transition: background-color 0.2s;
         }
-        #login-view button:hover { background-color: #0056b3; }
+        #login-view button:hover {
+            background-color: var(--primary-hover);
+        }
 
-        /* --- 聊天主视图 (两栏布局) --- */
+        .form-switcher {
+            margin-top: 20px;
+            color: var(--text-light);
+            font-size: 0.9em;
+        }
+        .form-switcher a {
+            color: var(--primary-color);
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .form-switcher a:hover {
+            text-decoration: underline;
+        }
+        .message-success { color: green; }
+        .message-error { color: red; }
+
+        /* --- 4. 聊天主视图 (两栏) --- */
         #chat-view {
             display: flex;
-            flex-direction: row; /* 水平排列：Sidebar | Main Chat */
+            flex-direction: row;
             height: 100%;
             width: 100%;
         }
 
-        /* --- 侧边栏 (用户和房间) --- */
+        /* --- 5. 侧边栏 (用户和房间) --- */
         #sidebar {
             width: 280px;
-            background-color: #f7f7f7;
-            border-right: 1px solid #e0e0e0;
+            flex-shrink: 0; /* 防止侧边栏被压缩 */
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-light);
             padding: 20px;
             display: flex;
             flex-direction: column;
-            overflow-y: auto; /* 如果内容过多则滚动 */
+            overflow-y: auto;
         }
-        #sidebar h4 { margin-top: 0; color: #111; }
+        #sidebar h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: var(--text-dark);
+        }
 
         #room-switcher { margin-bottom: 20px; }
-        #room-switcher b { display: block; margin-bottom: 10px; }
+        #room-switcher b {
+            display: block;
+            margin-bottom: 10px;
+            color: var(--text-light);
+        }
         #room-switcher button {
             background: #e0e0e0;
             border: none;
             padding: 5px 10px;
-            border-radius: 5px;
+            border-radius: var(--radius-s);
             margin-right: 5px;
             cursor: pointer;
+            transition: background-color 0.2s;
         }
         #room-switcher button:hover { background: #ccc; }
 
@@ -112,96 +180,132 @@
             flex-grow: 1;
             padding: 5px 8px;
             border: 1px solid #ccc;
-            border-radius: 4px 0 0 4px;
-            /* 确保它不会太大 */
+            border-radius: var(--radius-s) 0 0 var(--radius-s);
             min-width: 0;
+            transition: border-color 0.2s;
+        }
+        #dynamic-join-wrapper input:focus {
+            border-color: var(--border-focus);
+            outline: none;
         }
         #dynamic-join-wrapper button {
-            /* 覆盖 #room-switcher button 的样式 */
             margin: 0;
             padding: 5px 10px;
-            border: 1px solid #007bff;
-            background: #007bff;
-            color: white;
-            border-radius: 0 4px 4px 0;
+            border: 1px solid var(--primary-color);
+            background: var(--primary-color);
+            color: var(--text-on-primary);
+            border-radius: 0 var(--radius-s) var(--radius-s) 0;
             cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        #dynamic-join-wrapper button:hover {
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
         }
 
+
         #user-list-container {
-            flex-grow: 1; /* 占据剩余空间 */
+            flex-grow: 1;
         }
         #user-list {
             list-style-type: none;
             padding-left: 0;
         }
         #user-list li {
-            padding: 6px 0;
-            color: #444;
+            color: var(--text-light);
+            cursor: pointer;
+            border-radius: var(--radius-s);
+            padding: 8px 10px;
+            margin-bottom: 2px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        #user-list li:hover {
+            background-color: #e0e0e0;
+        }
+        /* 标记当前私聊对象 */
+        #user-list li.active-chat {
+            background-color: var(--primary-color);
+            color: var(--text-on-primary);
+            font-weight: 500;
         }
 
-        /* --- 主聊天窗口 --- */
+        /* --- 6. 主聊天窗口 --- */
         #main-chat {
-            flex-grow: 1; /* 占据所有剩余宽度 */
+            flex-grow: 1;
             display: flex;
-            flex-direction: column; /* 垂直排列：Messages + Input */
+            flex-direction: column;
             height: 100%;
-            background-color: #e5ddd5; /* 类似 WhatsApp 的聊天背景 */
+            background-color: var(--bg-chat);
         }
 
-        /* --- 消息列表 (聊天气泡) --- */
+        /* --- 7. 消息列表 (聊天气泡) --- */
         #messages {
-            flex-grow: 1; /* 占据所有空间，把输入框推到底部 */
-            overflow-y: auto; /* 消息多时滚动 */
+            flex-grow: 1;
+            overflow-y: auto;
             padding: 20px;
             list-style: none;
             margin: 0;
         }
 
         #messages li {
-            display: flex; /* 使用 flex 来对齐气泡 */
+            display: flex;
             margin-bottom: 12px;
         }
 
         .message-bubble {
             padding: 10px 15px;
-            border-radius: 12px;
+            border-radius: var(--radius-l); /* 统一圆角 */
             max-width: 75%;
             display: flex;
             flex-direction: column;
-            word-wrap: break-word; /* 消息太长时换行 */
+            word-wrap: break-word;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.08); /* 给气泡一点深度 */
         }
 
         .message-info { margin-bottom: 4px; }
         .username { font-weight: 700; font-size: 0.9em; }
-        .timestamp { font-size: 0.8em; color: #666; margin-left: 5px; }
+        .timestamp {
+            font-size: 0.75em; /* 调小时间戳 */
+            color: var(--text-timestamp);
+            margin-left: 5px;
+        }
+        .message-content {
+            color: var(--text-dark);
+        }
 
         /* 别人发的消息 (左侧, 白色) */
         li.message-other {
-            justify-content: flex-start; /* 靠左 */
+            justify-content: flex-start;
         }
         li.message-other .message-bubble {
-            background-color: #ffffff;
-            border-top-left-radius: 0;
+            background-color: var(--bubble-other);
+            border-top-left-radius: 4px; /* 尖角效果 */
         }
-        li.message-other .username { color: #007bff; } /* 给他一个颜色 */
+        li.message-other .username { color: var(--bubble-other-username); }
 
         /* 我发的消息 (右侧, 绿色) */
         li.message-mine {
-            justify-content: flex-end; /* 靠右 */
+            justify-content: flex-end;
         }
         li.message-mine .message-bubble {
-            background-color: #dcf8c6; /* 类似微信/WhatsApp 的绿色 */
-            border-top-right-radius: 0;
+            background-color: var(--bubble-mine);
+            border-top-right-radius: 4px; /* 尖角效果 */
         }
-        li.message-mine .username { display: none; } /* 不显示自己的名字 */
+        li.message-mine .username { display: none; }
         li.message-mine .timestamp { color: #557147; }
+        li.message-mine .message-content {
+            color: var(--bubble-mine-text);
+        }
 
 
-        /* --- 输入区域 --- */
+        /* --- 8. 输入区域 --- */
         #input-area {
             padding: 15px;
-            background-color: #f0f0f0;
-            border-top: 1px solid #ddd;
+            background-color: var(--bg-input);
+            border-top: 1px solid var(--border-light);
+            /* 增加一点阴影使其有"浮动"感 */
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.03);
+            z-index: 10;
         }
 
         #typing-indicator {
@@ -209,7 +313,7 @@
             margin: 0 0 5px 10px;
             font-style: italic;
             font-size: 0.9em;
-            color: #555;
+            color: var(--text-light);
         }
 
         #input-wrapper {
@@ -217,46 +321,47 @@
         }
 
         #input-wrapper input {
-            flex-grow: 1; /* 占据主要空间 */
+            flex-grow: 1;
             padding: 12px 18px;
             border: 1px solid #ccc;
-            border-radius: 20px; /* 圆形输入框 */
+            border-radius: var(--radius-pill);
             margin-right: 10px;
             font-size: 1em;
+            transition: border-color 0.2s;
+        }
+        #input-wrapper input:focus {
+            border-color: var(--border-focus);
+            outline: none;
         }
 
         #input-wrapper button {
             padding: 10px 20px;
-            background-color: #007bff;
-            color: white;
+            background-color: var(--primary-color);
+            color: var(--text-on-primary);
             border: none;
-            border-radius: 20px; /* 圆形按钮 */
+            border-radius: var(--radius-pill);
             cursor: pointer;
             font-weight: 500;
             font-size: 1em;
             transition: background-color 0.2s;
         }
-        #input-wrapper button:hover { background-color: #0056b3; }
+        #input-wrapper button:hover {
+            background-color: var(--primary-hover);
+        }
 
-        /* --- 注册表单新增样式 --- */
-        .form-switcher {
-            margin-top: 20px;
-            color: #555;
-            font-size: 0.9em;
+        /* --- 9. 自定义滚动条 (WebKit) --- */
+        ::-webkit-scrollbar {
+            width: 8px;
         }
-        .form-switcher a {
-            color: #007bff;
-            cursor: pointer;
-            text-decoration: none;
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
         }
-        .form-switcher a:hover {
-            text-decoration: underline;
+        ::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 4px;
         }
-        .message-success {
-            color: green;
-        }
-        .message-error {
-            color: red;
+        ::-webkit-scrollbar-thumb:hover {
+            background: #aaa;
         }
 
     </style>
@@ -299,13 +404,13 @@
                 <h4>欢迎, {{ username }}！</h4>
 
                 <div id="room-switcher">
-                    <b>当前房间: {{ current_room }}</b>
+                    <b>当前: {{ current_room }}</b>
                     <button @click="joinRoom('lobby')">Lobby</button>
-                    <button @click="joinRoom('gaming')">Gaming room</button>
+                    <button @click="joinRoom('gaming')">Gaming</button>
 
                     <div id="dynamic-join-wrapper">
                         <input type="text"
-                               vT-model="roomToJoin"
+                               v-model="roomToJoin"
                                @keyup.enter="joinDynamicRoom"
                                placeholder="或输入房间名...">
                         <button @click="joinDynamicRoom">加入</button>
@@ -315,7 +420,16 @@
                 <div id="user-list-container">
                     <h4>当前在线 ({{ onlineUsers.length }})</h4>
                     <ul id="user-list">
-                        <li v-for="user in onlineUsers" :key="user">
+                        <li @click="startPrivateChat(null)"
+                            :class="{ 'active-chat': currentChatTarget === null }">
+                            🏠 {{ current_room }} (群聊)
+                        </li>
+
+                        <li v-for="user in onlineUsers"
+                            :key="user"
+                            @click="startPrivateChat(user)"
+                            :class="{ 'active-chat': currentChatTarget === user }">
+
                             {{ user }}
                             <span v-if="user === username" style="font-style: italic; color: #888;">(你)</span>
                         </li>
@@ -325,7 +439,7 @@
 
             <div id="main-chat">
 
-                <ul id="messages">
+                <ul id="messages" v-if="currentChatTarget === null">
                     <li v-for="(msg, index) in messages"
                         :key="index"
                         :class="{ 'message-mine': msg.username === username, 'message-other': msg.username !== username }">
@@ -333,7 +447,22 @@
                         <div class="message-bubble">
                             <div class="message-info">
                                 <strong class="username">{{ msg.username }}</strong>
-                                <span class="timestamp">[{{ formatTimestamp(msg.created_at) }}]</span>
+                                <span class="timestamp">{{ formatTimestamp(msg.created_at) }}</span>
+                            </div>
+                            <span class="message-content">{{ msg.message }}</span>
+                        </div>
+                    </li>
+                </ul>
+
+                <ul id="messages" v-else>
+                    <li v-for="(msg, index) in currentPrivateMessages"
+                        :key="index"
+                        :class="{ 'message-mine': msg.from_username === username, 'message-other': msg.from_username !== username }">
+
+                        <div class="message-bubble">
+                            <div class="message-info">
+                                <strong class="username">{{ msg.from_username }}</strong>
+                                <span class="timestamp">{{ formatTimestamp(msg.created_at) }}</span>
                             </div>
                             <span class="message-content">{{ msg.message }}</span>
                         </div>
@@ -351,13 +480,13 @@
                                v-model="newMessage"
                                @keyup.enter="sendMessage"
                                @input="handleTyping"
-                               placeholder="输入消息...">
+                               :placeholder="inputPlaceholder">
                         <button @click="sendMessage">发送</button>
                     </div>
                 </div>
             </div>
-
-        </div> </div> {% endraw %}
+        </div>
+    </div> {% endraw %}
 
     <script>
         const { createApp } = Vue
@@ -378,9 +507,25 @@
                     isTyping: false,
                     typingUsers: [],
                     roomToJoin: '',
-                    isLoginView: true,  // 默认显示登录视图
-                    registerMessage: '', // "注册成功" 或 "用户名已存在"
+                    isLoginView: true,
+                    registerMessage: '',
                     registerSuccess: false,
+                    currentChatTarget: null,
+                    privateMessages: {}
+                }
+            },
+            computed: { //这个是根据data里数据的变化实时计算的
+                currentPrivateMessages() {
+                    if (this.currentChatTarget === null) {
+                        return [];
+                    }
+                    return this.privateMessages[this.currentChatTarget] || [];
+                },
+                inputPlaceholder() {
+                    if (this.currentChatTarget) {
+                        return `私信 ${this.currentChatTarget}...`;
+                    }
+                    return '输入消息...';
                 }
             },
             methods: {
@@ -407,18 +552,15 @@
                     }
                 },
                 async register() {
-                    // 1. 清空旧消息
                     this.registerMessage = '';
                     this.registerSuccess = false;
 
-                    // 前端校验
                     if (this.username.length < 1 || this.password.length < 8) {
                         this.registerMessage = '用户名不能为空，密码至少8位';
                         return;
                     }
 
                     try {
-                        // 2. 调用后端的 /api/auth/register 接口
                         const response = await fetch('/api/auth/register', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -430,26 +572,21 @@
 
                         const data = await response.json();
 
-                        // 3. 处理响应
                         if (!response.ok) {
-                            // HTTP 400 错误 (例如 "用户名已被注册")
                             throw new Error(data.error || '注册失败');
                         }
 
-                        // 注册成功 (HTTP 201)
                         this.registerSuccess = true;
                         this.registerMessage = data.message + " 即将跳转到登录...";
 
-                        // 4. 自动跳转回登录界面
                         setTimeout(() => {
                             this.isLoginView = true;
                             this.registerMessage = '';
-                            this.username = ''; // 清空用户名
-                            this.password = ''; // 清空密码
-                        }, 2000); // 2 秒后跳转
+                            this.username = '';
+                            this.password = '';
+                        }, 2000);
 
                     } catch (err) {
-                        // 捕获网络错误或后端抛出的错误
                         this.registerSuccess = false;
                         this.registerMessage = err.message;
                     }
@@ -460,15 +597,13 @@
                     });
                     this.socket.on('auth_error', (data) => {
                         console.error("认证失败:", data.error);
-                        // 将错误显示在登录界面
                         this.loginError = data.error;
-                        // 强制登出
                         this.isAuthenticated = false;
                         this.authToken = null;
-                        this.socket.disconnect(); // 主动断开客户端
+                        this.socket.disconnect();
                     });
-                    this.socket.on('load_history', (history) => {
-                        this.messages = history;
+                    this.socket.on('load_history', (history_messages) => {
+                        this.messages = history_messages;
                     });
                     this.socket.on('update_user_list', (data) => {
                         this.onlineUsers = data.users;
@@ -490,25 +625,64 @@
                         this.messages.push({
                             username: msg.username,
                             message: msg.message,
-                            created_at: new Date().toISOString() // 广播消息也带上时间
+                            created_at: new Date().toISOString()
                         });
                     });
                     this.socket.on('disconnect', () => {
                         this.messages.push({ username: '系统', message: '你已断开连接' });
                     });
+                    this.socket.on('new_private_message', (data) => {
+                        let chatPartnerName = '';
+                        //如果是我发给bob的，就把他存在bob那个‘抽屉’里
+                        if (data.from_username === this.username) {
+                            chatPartnerName = data.to_username;
+                        }
+                        //bob发给我的，也把它存在bob那个’抽屉‘里，这样我一点bob就能看到聊天记录了
+                        else {
+                            chatPartnerName = data.from_username;
+                        }
+                        //不能push空数组
+                        if (!this.privateMessages[chatPartnerName]) {
+                            this.privateMessages[chatPartnerName] = [];
+                        }
+                        this.privateMessages[chatPartnerName].push(data);
+                    });
                 },
                 sendMessage() {
-                    if (this.newMessage.trim() && this.socket) {
-                        // (乐观更新)
+                    if (!this.newMessage.trim() || !this.socket) {
+                        return;
+                    }
+
+                    if (this.isTyping) { this.stopTyping(); }
+
+                    if (this.currentChatTarget) {
+                        const msgData = {
+                            from_username: this.username,
+                            to_username: this.currentChatTarget,
+                            message: this.newMessage,
+                            created_at: new Date().toISOString()
+                        };
+                        if (!this.privateMessages[this.currentChatTarget]) {
+                            this.privateMessages[this.currentChatTarget] = [];
+                        }
+                        this.privateMessages[this.currentChatTarget].push(msgData);
+
+                        this.socket.emit('private_message', {
+                            target_username: this.currentChatTarget,
+                            message: this.newMessage
+                        });
+
+                    }
+                    else {
                         this.messages.push({
                             username: this.username,
                             message: this.newMessage,
-                            created_at: new Date().toISOString() // 【优化】乐观更新也带上时间
+                            created_at: new Date().toISOString()
                         });
-                        if (this.isTyping) { this.stopTyping(); }
                         this.socket.emit('client_message', {data: this.newMessage});
-                        this.newMessage = '';
                     }
+
+                    this.newMessage = '';
                 },
                 joinRoom(roomName) {
                     if (roomName === this.current_room) {
@@ -517,17 +691,20 @@
                     this.socket.emit('join_room', { 'room': roomName });
                     this.current_room = roomName;
                     this.messages = [];
+                    this.currentChatTarget = null;
                 },
                 joinDynamicRoom() {
-                    // .trim() 去除首尾空格
-                    // .toLowerCase() 统一转为小写
                     const roomName = this.roomToJoin.trim().toLowerCase();
                     if (roomName) {
-                        // 调用我们已有的 joinRoom 方法
                         this.joinRoom(roomName);
-                        // 清空输入框
                         this.roomToJoin = '';
                     }
+                },
+                startPrivateChat(username) {
+                    if (username === this.username) {
+                        return;
+                    }
+                    this.currentChatTarget = username;
                 },
                 startTyping() {
                     this.isTyping = true;
@@ -550,6 +727,7 @@
                     }
                     try {
                         const date = new Date(isoString);
+                        // 移除了 [ ] 括号
                         const hours = String(date.getHours()).padStart(2, '0');
                         const minutes = String(date.getMinutes()).padStart(2, '0');
                         return `${hours}:${minutes}`;
@@ -560,7 +738,7 @@
                 }
             } // methods 结束
         })
-        .mount('#app'); // 这一行现在会正确地挂载到 <div id="app">
+        .mount('#app');
     </script>
 </body>
 </html>

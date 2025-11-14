@@ -1,12 +1,16 @@
-import eventlet
-eventlet.monkey_patch()
 import os
 from flask import Flask, render_template
 from dotenv import load_dotenv
-
+import logging
 # 导入“未初始化”的插件
 from extensions import db, migrate, jwt, socketio, ma
 import sqlalchemy.pool
+
+logging.basicConfig(
+    level=logging.INFO,  # 设置日志级别为 INFO
+    format='%(asctime)s - %(levelname)s - %(name)s - %(message)s (%(filename)s:%(lineno)d)', #%(...)s = 这是一个字符串变量。%(...)d = 这是一个整数变量。
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
 
 load_dotenv()
 
@@ -30,7 +34,13 @@ def create_app():
     #所有的emit（广播）都发布到Redis，所有的Python进程都从Redis
     #订阅消息。Redis充当了一个高速的  中央消息总线（MessageBus）
     #或“广播电台”，确保一个进程发出的消息，能被所有其他进程（以及它们连接的客户端）收到。
-    socketio.init_app(app, async_mode='eventlet', message_queue=app.config['REDIS_URL'])
+    is_testing = os.environ.get('FLASK_ENV') == 'testing'
+    if is_testing:
+        # 测试模式：不使用 Redis 消息队列，允许 TestClient 工作
+        socketio.init_app(app, async_mode='eventlet')
+    else:
+        # 正常模式：使用 Redis 消息队列
+        socketio.init_app(app, async_mode='eventlet', message_queue=app.config['REDIS_URL'])
     ma.init_app(app)
 
     # 4. 导入模型 (为了 Migrate)
@@ -55,6 +65,8 @@ def create_app():
 app = create_app()
 
 if __name__ == '__main__':
+    import eventlet
+    eventlet.monkey_patch()
 
-    print("正在启动 SocketIO V2.0 服务器...")
+    logging.info("正在启动 SocketIO V2.0 (Eventlet Patched) 服务器... http://127.0.0.1:5000")
     socketio.run(app, host='127.0.0.1', port=5000, debug=True)

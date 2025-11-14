@@ -5,6 +5,10 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token
 from schemas import UserRegisterSchema, UserLoginSchema
 from marshmallow import ValidationError
+from sqlalchemy.exc import SQLAlchemyError      # (SQLAlchemy 库抛出的所有错误的基类)
+import logging
+
+logger = logging.getLogger(__name__)
 
 auth_bp = Blueprint('auth_api', __name__)
 user_register_schema = UserRegisterSchema()
@@ -30,11 +34,14 @@ def register():
     try:
         db.session.add(new_user)
         db.session.commit()
+        logger.info(f"新用户注册成功: {username}")
         return jsonify({"message": f"用户 {username} 注册成功！"}), 201
-    except Exception as e:
+    except SQLAlchemyError as e:  # 只抓取“数据库错误”
         db.session.rollback()
-        print(f"error:{e}")
-        return jsonify({"error": "注册失败，服务器内部错误"}), 500
+        logger.error(f"注册失败，服务器内部错误: {e}", exc_info=True)
+        return jsonify({"error": "服务器内部错误"}), 500
+    #    注意：我们*故意*不捕获其他 Exception，
+    #    如果发生了 TypeError，我们*希望*它崩溃，以便我们发现并修复 bug！
 
 @auth_bp.route('/auth/login', methods=['POST'])
 def login():

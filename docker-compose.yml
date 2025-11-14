@@ -1,0 +1,47 @@
+version: '3.8' # Docker Compose 版本
+
+services:
+
+  # 1. 服务一：我们的 App (Flask/Gunicorn)
+  app:
+    build: .  # 告诉它使用当前目录的 Dockerfile 来构建
+    container_name: chat_app
+    env_file:
+      - .env  # 自动加载 .env 文件
+    depends_on:
+      - db    # 启动前，必须先启动 db
+      - redis # 启动前，必须先启动 redis
+
+  # 2. 服务二：Nginx (我们的“大门”)
+  nginx:
+    image: nginx:1.21-alpine
+    container_name: chat_nginx
+    ports:
+      - "80:80" # 关键：把我们电脑的 80 端口，映射到 Nginx 容器的 80 端口
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf # 把我们的配置 挂载 进去
+    depends_on:
+      - app     # 启动前，必须先启动 app
+
+  # 3. 服务三：MySQL 数据库
+  db:
+    image: mysql:8.0
+    container_name: chat_db
+    environment:
+      # 从 .env 文件读取 MySQL 的环境变量
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    volumes:
+      - db_data:/var/lib/mysql # 挂载一个“卷”，让数据库数据持久化
+
+  # 4. 服务四：Redis
+  redis:
+    image: redis:6.2-alpine
+    container_name: chat_redis
+    volumes:
+      - redis_data:/data # 挂载一个“卷”，让 Redis 数据持久化
+
+# 【定义卷】
+volumes:
+  db_data:
+  redis_data:
